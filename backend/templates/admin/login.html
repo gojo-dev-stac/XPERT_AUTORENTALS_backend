@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xpert Autorentals Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #07111f; color: #edf6ff; font-family: system-ui, sans-serif; }
+    .login { width: min(420px, calc(100% - 40px)); padding: 32px; box-sizing: border-box; border: 1px solid #1d3b5e; border-radius: 16px; background: #0b1a2d; }
+    h1 { margin: 0 0 8px; font-size: 24px; } p { color: #a8bdd3; }
+    label { display: block; margin-top: 18px; } input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px; border: 1px solid #315173; border-radius: 8px; background: #07111f; color: white; }
+    button { width: 100%; margin-top: 20px; border: 0; border-radius: 8px; padding: 12px; background: #087ff5; color: white; font-weight: 700; cursor: pointer; }
+    #error { min-height: 20px; color: #ffb3b3; }
+    .divider { margin: 24px 0; border-top: 1px solid #315173; }
+    .secondary { background: #14263a; border: 1px solid #315173; }
+  </style>
+</head>
+<body>
+  <main class="login">
+    <h1>Xpert Autorentals</h1>
+    <p>Sign in with your authorised Supabase account.</p>
+    <form id="login-form">
+      <label>Email<input id="email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <p id="error" role="alert"></p>
+      <button type="submit">Sign in</button>
+    </form>
+    <div class="divider"></div>
+    <p>Or use a Django superuser account.</p>
+    <form method="post" action="{{ app_path }}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="django-username">Username
+        <input id="django-username" name="username" autocomplete="username" required>
+      </label>
+      <label for="django-password">Password
+        <input id="django-password" name="password" type="password" autocomplete="current-password" required>
+      </label>
+      {% if form.errors %}<p role="alert">Username or password is incorrect.</p>{% endif %}
+      <button class="secondary" type="submit">Django superuser sign in</button>
+    </form>
+  </main>
+  <script>
+    const supabaseUrl = "{{ SUPABASE_URL|escapejs }}";
+    const supabaseKey = "{{ SUPABASE_ANON_KEY|escapejs }}";
+    const form = document.getElementById("login-form");
+    const error = document.getElementById("error");
+
+    if (!supabaseUrl || !supabaseKey) {
+      error.textContent = "Supabase admin authentication is not configured.";
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.textContent = "";
+      if (!window.supabase) {
+        error.textContent = "Unable to load Supabase authentication.";
+        return;
+      }
+      const supabase = window.supabase.createClient(supabaseUrl, supabaseKey);
+      const { data, error: loginError } = await supabase.auth.signInWithPassword({
+        email: document.getElementById("email").value,
+        password: document.getElementById("password").value,
+      });
+      if (loginError) {
+        error.textContent = loginError.message;
+        return;
+      }
+      const response = await fetch("/admin/supabase-login/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ access_token: data.session.access_token }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        error.textContent = result.error || "Sign-in failed.";
+        return;
+      }
+      window.location.assign(result.redirect);
+    });
+  </script>
+</body>
+</html>
